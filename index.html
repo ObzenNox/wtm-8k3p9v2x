@@ -49,11 +49,6 @@ h2{font-size:1.15rem;font-variant:small-caps;letter-spacing:.04em;color:var(--cr
 .stat{text-align:center;padding:10px 4px;margin:0}
 .stat b{display:block;font-size:clamp(1.15rem,5.5vw,1.7rem);font-variant-numeric:tabular-nums;line-height:1.2}
 .stat span{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft)}
-.start{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;font-size:.92rem}
-.start input{
-  font:inherit;font-size:16px;color:var(--ink);background:var(--parch);border:1px solid var(--gold);
-  border-radius:6px;padding:4px 8px;min-width:150px;min-height:36px;
-}
 .row{display:flex;justify-content:space-between;gap:10px;font-size:.9rem;align-items:baseline}
 .row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 .bar{height:12px;background:var(--parch-lo);border:1px solid rgba(90,60,20,.4);border-radius:8px;overflow:hidden;margin:6px 0 4px}
@@ -123,18 +118,13 @@ h2{font-size:1.15rem;font-variant:small-caps;letter-spacing:.04em;color:var(--cr
 <main>
   <section class="panel intro">
     Your walking distance arrives automatically each time this journal is opened by your sync link.
-    Your progress and start date are kept only in this browser, on this device. No account is needed.
+    Your progress is kept only in this browser, on this device. No account is needed.
   </section>
 
   <section class="stats" aria-label="Summary">
     <div class="panel stat"><b id="sDist">0</b><span>km walked</span></div>
     <div class="panel stat"><b id="sRem">2,863</b><span>km remaining</span></div>
     <div class="panel stat"><b id="sDays">0</b><span>days elapsed</span></div>
-  </section>
-
-  <section class="panel start">
-    <label for="startDate">Journey start date</label>
-    <input type="date" id="startDate">
   </section>
 
   <section class="panel">
@@ -244,7 +234,9 @@ const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString('en-GB',{maximumFractionDigits:1});
 const pad = n => String(n).padStart(2,'0');
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
-const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+// A real calendar date written as YYYY-MM-DD (rejects e.g. 2026-02-31)
+const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
+  && !isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 
 /* ---------- State & sync ---------- */
 let storageOK = true;
@@ -268,18 +260,24 @@ let state = load();
 let syncResult = null;
 
 (function readURL(){
-  const url = new URL(location.href);
-  if (!url.searchParams.has('distance')) return;
-  // Accepts "12.5" or "12,5". The value is the TOTAL km since the start, not an increment.
-  const text = url.searchParams.get('distance').trim().replace(',','.');
-  if (/^\d+(\.\d+)?$/.test(text) && Number(text) < 1e6){
-    state.distance = Number(text);
-    state.synced = Date.now();
-    syncResult = 'ok';
-  } else {
-    syncResult = 'bad';
+  const url = new URL(location.href), q = url.searchParams;
+  if (!q.has('distance') && !q.has('start')) return;
+  // distance: TOTAL km since the start (not an increment), "12.5" or "12,5"
+  if (q.has('distance')){
+    const text = q.get('distance').trim().replace(',','.');
+    if (/^\d+(\.\d+)?$/.test(text) && Number(text) < 1e6){
+      state.distance = Number(text);
+      state.synced = Date.now();
+      syncResult = 'ok';
+    } else {
+      syncResult = 'bad';
+    }
   }
-  url.searchParams.delete('distance');
+  // start: optional journey start date, YYYY-MM-DD; drives Days Elapsed
+  const start = (q.get('start') || '').trim();
+  if (validDate(start)) state.start = start;
+  q.delete('distance');
+  q.delete('start');
   try { history.replaceState(history.state, '', url.pathname + url.search + url.hash); } catch {}
 })();
 save();
@@ -604,7 +602,6 @@ function renderSummary(){
   $('sDist').textContent = fmt(d);
   $('sRem').textContent = fmt(Math.max(0, TOTAL-d));
   $('sDays').textContent = daysElapsed();
-  $('startDate').max = todayISO();
   setBar('overall', Math.min(100, d/TOTAL*100));
   setBar('leg', legFraction(cur)*100);
   if (next){
@@ -630,20 +627,8 @@ function renderBanner(){
 }
 function render(){ renderSummary(); renderBanner(); updateRoute(); renderCards(); }
 
-$('startDate').value = state.start;
-$('startDate').addEventListener('change', e => {
-  // An empty or future date is rejected and the previous one restored
-  if (validDate(e.target.value) && e.target.value <= todayISO()){
-    state.start = e.target.value;
-    save();
-    renderSummary();
-    renderBanner();
-  }
-  e.target.value = state.start;
-});
-
 // Refresh when returning to the app (new day, or a sync made in another tab)
-function refresh(){ state = load(); $('startDate').value = state.start; render(); }
+function refresh(){ state = load(); render(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && storageOK) refresh(); });
 addEventListener('storage', e => { if (e.key === KEY) refresh(); });
 
