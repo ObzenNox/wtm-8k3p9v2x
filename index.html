@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>The Ringbearer’s Journal</title>
+  <style>
+    :root {
+      --parchment: #f4e8c9;
+      --parchment-dark: #e6d3a7;
+      --ink: #2b2114;
+      --ink-soft: #5c4930;
+      --gold: #b8860b;
+      --gold-bright: #e0b03b;
+      --crimson: #8b261d;
+      --forest: #2e4d34;
+      --water: #9ab2ba;
+      --shadow: rgba(43, 33, 20, 0.16);
+      --card: rgba(252, 245, 227, 0.94);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      background:
+        radial-gradient(circle at 20% 0%, #f9f1dc 0%, transparent 45%),
+        radial-gradient(circle at 80% 100%, #dec794 0%, transparent 50%),
+        var(--parchment);
+      color: var(--ink);
+      min-height: 100vh;
+      padding-bottom: 48px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(43, 33, 20, 0.96);
+      color: var(--parchment);
+      padding: 14px 16px;
+      border-bottom: 2px solid var(--gold);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.4px;
+      color: var(--gold-bright);
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.74rem;
+      color: #d9c7a0;
+      font-style: italic;
+    }
+
+    main {
+      max-width: 740px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(184, 134, 11, 0.35);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 4px 14px var(--shadow);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      text-align: center;
+    }
+
+    .stat-box {
+      background: rgba(230, 211, 167, 0.45);
+      border-radius: 10px;
+      padding: 10px 6px;
+      border: 1px solid rgba(92, 73, 48, 0.15);
+    }
+
+    .stat-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--ink-soft);
+    }
+
+    .stat-value {
+      font-size: 1.18rem;
+      font-weight: bold;
+      margin-top: 3px;
+      color: var(--ink);
+    }
+
+    .sync-banner {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(46, 77, 52, 0.1);
+      border: 1px solid rgba(46, 77, 52, 0.25);
+      font-size: 0.76rem;
+      color: var(--forest);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .start-date-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+
+    .start-date-row input[type="date"] {
+      background: #fffaf0;
+      border: 1px solid rgba(92, 73, 48, 0.35);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-family: inherit;
+      color: var(--ink);
+      font-size: 0.8rem;
+    }
+
+    .progress-wrap { margin-top: 12px; }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      margin-bottom: 5px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 11px;
+      background: #dfcfa6;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(92, 73, 48, 0.25);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--forest), var(--gold), var(--crimson));
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    .leg-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(92, 73, 48, 0.25);
+      font-size: 0.82rem;
+    }
+
+    .leg-bar {
+      height: 7px;
+      background: #e5d7b3;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .leg-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--gold);
+      transition: width 0.5s ease;
+    }
+
+    /* Map */
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .map-header h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .map-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .map-btn {
+      background: #fffaf0;
+      border: 1px solid rgba(92, 73, 48, 0.35);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .map-viewport {
+      width: 100%;
+      height: 360px;
+      overflow: hidden;
+      border-radius: 10px;
+      border: 2px solid rgba(92, 73, 48, 0.45);
+      background: #8ea9b2;
+      position: relative;
+      touch-action: none;
+    }
+
+    #mapSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #mapSvg:active { cursor: grabbing; }
+
+    .map-label {
+      font-family: Georgia, "Times New Roman", serif;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .pulse-ring {
+      animation: pulse 2s infinite;
+      transform-origin: center;
+      transform-box: fill-box;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 0.9; }
+      70% { transform: scale(2.4); opacity: 0; }
+      100% { transform: scale(1); opacity: 0; }
+    }
+
+    /* Milestones */
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .filter-btn {
+      flex: 1;
+      padding: 7px;
+      border-radius: 8px;
+      border: 1px solid rgba(92, 73, 48, 0.25);
+      background: rgba(230, 211, 167, 0.4);
+      color: var(--ink-soft);
+      font-family: inherit;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--ink);
+      color: var(--gold-bright);
+      border-color: var(--ink);
+    }
+
+    .milestone-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .milestone-card {
+      border-radius: 10px;
+      padding: 12px;
+      border: 1px solid rgba(92, 73, 48, 0.2);
+      background: rgba(255, 250, 240, 0.88);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .milestone-card.unlocked { border-left: 4px solid var(--forest); }
+    .milestone-card.current {
+      border-left: 4px solid var(--crimson);
+      box-shadow: 0 0 0 1px rgba(139, 38, 29, 0.25);
+    }
+    .milestone-card.locked {
+      opacity: 0.72;
+      border-left: 4px solid #b5a480;
+    }
+
+    .ms-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .ms-name {
+      font-weight: bold;
+      font-size: 0.96rem;
+    }
+
+    .ms-dist {
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+
+    .ms-region {
+      font-size: 0.72rem;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+
+    .ms-lore {
+      margin: 7px 0 0;
+      font-size: 0.84rem;
+      line-height: 1.48;
+      color: var(--ink);
+    }
+
+    .ms-fact {
+      margin-top: 8px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: rgba(184, 134, 11, 0.1);
+      border-left: 2.5px solid var(--gold);
+      font-size: 0.78rem;
+      line-height: 1.42;
+      color: var(--ink-soft);
+    }
+
+    .ms-fact strong {
+      color: var(--ink);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: rgba(43, 33, 20, 0.96);
+      color: var(--gold-bright);
+      border: 1px solid var(--gold);
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      text-align: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+      z-index: 50;
+      transition: transform 0.35s ease;
+      max-width: 90vw;
+    }
+
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    footer {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+      padding: 8px 16px 20px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>The Ringbearer’s Journal</h1>
+      <p>Frodo &amp; Sam’s road from Bag End to Mount Doom</p>
+    </div>
+  </header>
+
+  <main>
+    <!-- Summary Card -->
+    <section class="card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Distance</div>
+          <div class="stat-value" id="statDistance">0.0 km</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Remaining</div>
+          <div class="stat-value" id="statRemaining">2,863 km</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Days Elapsed</div>
+          <div class="stat-value" id="statDays">1</div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="currentLocationLabel">Bag End, Hobbiton</span>
+          <span id="percentLabel">0.0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="overallFill"></div>
+        </div>
+      </div>
+
+      <div class="leg-box">
+        <div class="progress-meta">
+          <span id="legText">Next: Buckland &amp; Bucklebury Ferry</span>
+          <span id="legRemaining">153 km left</span>
+        </div>
+        <div class="leg-bar">
+          <div class="leg-fill" id="legFill"></div>
+        </div>
+      </div>
+
+      <div class="sync-banner">
+        <span><strong>Sync:</strong> Auto-updated via Apple Health Shortcut</span>
+        <span id="lastSyncText">Waiting for first sync</span>
+      </div>
+
+      <div class="start-date-row">
+        <label for="startDateInput">Journey Start Date:</label>
+        <input type="date" id="startDateInput" />
+      </div>
+    </section>
+
+    <!-- Detailed Map Card -->
+    <section class="card">
+      <div class="map-header">
+        <h2>Middle-earth Route Map</h2>
+        <div class="map-controls">
+          <button class="map-btn" id="zoomOutBtn" type="button">−</button>
+          <button class="map-btn" id="zoomInBtn" type="button">+</button>
+          <button class="map-btn" id="centerBtn" type="button">Center</button>
+        </div>
+      </div>
+      <div class="map-viewport" id="mapViewport">
+        <svg id="mapSvg" viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="seaGrad" x1="0" y1="0" x2="1" y2="0.4">
+              <stop offset="0%" stop-color="#7c9aa4" />
+              <stop offset="65%" stop-color="#a2bac0" />
+              <stop offset="100%" stop-color="#b8cad0" />
+            </linearGradient>
+            <radialGradient id="parchmentGrad" cx="55%" cy="45%" r="60%">
+              <stop offset="0%" stop-color="#f3e5c3" />
+              <stop offset="75%" stop-color="#e8d4a7" />
+              <stop offset="100%" stop-color="#d6bc87" />
+            </radialGradient>
+            <radialGradient id="mordorTint" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stop-color="#8b6b59" stop-opacity="0.42" />
+              <stop offset="100%" stop-color="#6b4f41" stop-opacity="0" />
+            </radialGradient>
+            <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="2.4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <g id="mapTransform">
+            <!-- Sea -->
+            <rect x="0" y="0" width="960" height="600" fill="url(#seaGrad)" />
+            <!-- Subtle water wave lines -->
+            <g stroke="#dce8eb" stroke-width="1" opacity="0.32" fill="none">
+              <path d="M 18,120 Q 45,114 72,120 T 126,120" />
+              <path d="M 28,240 Q 52,234 76,240 T 120,240" />
+              <path d="M 16,365 Q 48,358 80,365 T 145,365" />
+              <path d="M 135,505 Q 165,498 195,505 T 255,505" />
+              <path d="M 240,565 Q 280,558 320,565 T 395,565" />
+            </g>
+
+            <!-- Landmass -->
+            <path d="M 92,0 L 960,0 L 960,600 L 420,600
+                     Q 405,575 430,545 Q 465,525 470,495
+                     Q 415,485 370,495 Q 315,505 268,478
+                     Q 240,455 255,425 Q 210,390 175,355
+                     Q 145,310 150,260 Q 110,235 90,198
+                     Q 118,182 135,172 Q 118,158 95,148
+                     Q 108,112 128,85 Q 100,45 92,0 Z"
+                  fill="url(#parchmentGrad)" stroke="#6f5838" stroke-width="2.2" />
+
+            <!-- Mordor ashland tint -->
+            <ellipse cx="705" cy="445" rx="108" ry="72" fill="url(#mordorTint)" />
+
+            <!-- Inner Lakes & Seas -->
+            <ellipse cx="212" cy="128" rx="12" ry="18" fill="#8eaab3" stroke="#68858f" stroke-width="1" /> <!-- Lake Evendim -->
+            <path d="M 790,265 Q 828,255 858,288 Q 868,325 835,345 Q 798,350 782,318 Q 775,288 790,265 Z"
+                  fill="#8eaab3" stroke="#68858f" stroke-width="1.2" /> <!-- Sea of Rhûn -->
+            <ellipse cx="705" cy="462" rx="16" ry="8" fill="#6f7d7d" opacity="0.6" /> <!-- Sea of Núrnen -->
+
+            <!-- Rivers -->
+            <g fill="none" stroke="#6c93a3" stroke-linecap="round" opacity="0.85">
+              <!-- Brandywine -->
+              <path d="M 212,146 Q 214,175 224,206 Q 228,238 192,290" stroke-width="2.3" />
+              <!-- Gwathló / Greyflood -->
+              <path d="M 390,222 Q 350,275 305,332 Q 268,368 232,395" stroke-width="2.1" />
+              <!-- Bruinen -->
+              <path d="M 412,165 Q 375,188 345,212" stroke-width="1.5" />
+              <!-- Anduin -->
+              <path d="M 475,72 Q 468,145 478,225 Q 492,300 508,358 Q 528,415 516,468 Q 505,500 470,535" stroke-width="3.6" />
+              <!-- Entwash -->
+              <path d="M 445,355 Q 475,365 508,362" stroke-width="1.5" />
+            </g>
+
+            <!-- Forests -->
+            <g opacity="0.52">
+              <ellipse cx="242" cy="216" rx="16" ry="13" fill="#5e7d52" /> <!-- Old Forest -->
+              <ellipse cx="595" cy="198" rx="68" ry="96" fill="#3a5435" /> <!-- Mirkwood -->
+              <ellipse cx="458" cy="258" rx="26" ry="20" fill="#6f9154" /> <!-- Lothlórien -->
+              <ellipse cx="445" cy="342" rx="34" ry="26" fill="#49663f" /> <!-- Fangorn -->
+              <ellipse cx="565" cy="402" rx="16" ry="30" fill="#5c7d4d" /> <!-- Ithilien -->
+            </g>
+
+            <!-- Mountain Ranges (drawn as tiny peaks) -->
+            <g id="mountainPeaks" fill="#9c8869" stroke="#5b4831" stroke-width="1" stroke-linejoin="round" opacity="0.82"></g>
+
+            <!-- Tiny Landmark Icons -->
+            <g id="tinyLandmarks">
+              <!-- Barad-dûr -->
+              <path d="M 730,398 L 733,384 L 736,398 Z" fill="#3b2620" />
+              <!-- Mount Doom -->
+              <path d="M 678,418 L 690,400 L 702,418 Z" fill="#59352c" stroke="#2b1b17" stroke-width="1" />
+              <circle cx="690" cy="400" r="2.6" fill="#e0612a" />
+              <!-- Minas Tirith -->
+              <path d="M 538,442 L 542,432 L 546,442 Z" fill="#f7f1e3" stroke="#5c4930" stroke-width="0.9" />
+            </g>
+
+            <!-- Regional & Geographic Labels -->
+            <g class="map-label">
+              <text x="150" y="182" font-size="11" fill="#523f26" font-style="italic">The Shire</text>
+              <text x="278" y="148" font-size="10" fill="#6e583b" letter-spacing="1.2">ERIADOR</text>
+              <text x="125" y="132" font-size="8" fill="#4f3e29" font-style="italic">Blue Mtns</text>
+              <text x="415" y="102" font-size="8.5" fill="#4f3e29" font-style="italic" transform="rotate(-8 415 102)">Misty Mountains</text>
+              <text x="556" y="195" font-size="12" fill="#2c4028" font-style="italic">Mirkwood</text>
+              <text x="418" y="346" font-size="9.5" fill="#31472c" font-style="italic">Fangorn</text>
+              <text x="395" y="392" font-size="10.5" fill="#665136" letter-spacing="1.1">ROHAN</text>
+              <text x="462" y="458" font-size="11" fill="#5c4930" letter-spacing="1.1">GONDOR</text>
+              <text x="642" y="446" font-size="13" fill="#661d16" font-weight="bold" letter-spacing="2">MORDOR</text>
+              <text x="795" y="305" font-size="8" fill="#435d66" font-style="italic">Sea of Rhûn</text>
+              <text x="26" y="305" font-size="10" fill="#dce7eb" font-style="italic" letter-spacing="2" transform="rotate(-90 26 305)">BELEGAER</text>
+            </g>
+
+            <!-- Compass Rose -->
+            <g transform="translate(88, 505)" opacity="0.8">
+              <circle cx="0" cy="0" r="28" fill="none" stroke="#4a3a26" stroke-width="1.2" />
+              <circle cx="0" cy="0" r="23" fill="none" stroke="#4a3a26" stroke-width="0.6" stroke-dasharray="2 2" />
+              <path d="M 0,-34 L 5,0 L 0,34 L -5,0 Z" fill="#4a3a26" />
+              <path d="M -34,0 L 0,5 L 34,0 L 0,-5 Z" fill="#8b261d" />
+              <text x="-4.5" y="-38" font-size="10" fill="#2b2114" font-weight="bold">N</text>
+              <text x="-3.5" y="46" font-size="8.5" fill="#2b2114">S</text>
+              <text x="38" y="3.5" font-size="8.5" fill="#2b2114">E</text>
+              <text x="-47" y="3.5" font-size="8.5" fill="#2b2114">W</text>
+            </g>
+
+            <!-- Full Route Path (Frodo & Sam) -->
+            <path id="fullRoute"
+                  d="M 192,185 L 222,196 L 245,204 L 274,190 L 332,175 L 368,176
+                     L 402,180 L 428,224 L 458,258 L 492,318 L 512,352 L 538,366
+                     L 568,382 L 588,362 L 582,402 L 592,428 L 608,434 L 632,426
+                     L 662,420 L 690,406"
+                  fill="none" stroke="#6f5838" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round" />
+
+            <!-- Completed Route Path -->
+            <path id="progressRoute"
+                  d="M 192,185 L 222,196 L 245,204 L 274,190 L 332,175 L 368,176
+                     L 402,180 L 428,224 L 458,258 L 492,318 L 512,352 L 538,366
+                     L 568,382 L 588,362 L 582,402 L 592,428 L 608,434 L 632,426
+                     L 662,420 L 690,406"
+                  fill="none" stroke="#b8860b" stroke-width="4.2" stroke-linecap="round" filter="url(#glow)" />
+
+            <!-- Milestone Markers -->
+            <g id="milestoneMarkers"></g>
+
+            <!-- Current Position Marker -->
+            <g id="walkerMarker" transform="translate(192, 185)">
+              <circle class="pulse-ring" cx="0" cy="0" r="8" fill="#8b261d" opacity="0.5" />
+              <circle cx="0" cy="0" r="5.5" fill="#8b261d" stroke="#f9f1dc" stroke-width="2" />
+            </g>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Milestones Card -->
+    <section class="card">
+      <div class="filter-row">
+        <button class="filter-btn active" data-filter="all" type="button">All (20)</button>
+        <button class="filter-btn" data-filter="unlocked" type="button">Unlocked</button>
+        <button class="filter-btn" data-filter="upcoming" type="button">Upcoming</button>
+      </div>
+      <div class="milestone-list" id="milestoneList"></div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <footer>
+    The Ringbearer’s Journal • Stored locally in your browser • Kilometers only.
+  </footer>
+
+  <script>
+    const TOTAL_KM = 2863;
+    const STORAGE_KEY = "ringbearer_journal_km_v2";
+
+    const MILESTONES = [
+      {
+        id: 0, km: 0, name: "Bag End, Hobbiton", region: "The Shire",
+        lore: "You step out your round green door with Samwise by your side and the One Ring heavy in your pocket. The Road goes ever on.",
+        fact: "Tolkien modeled Bag End's name on a real farm in Worcestershire belonging to his aunt Jane Neave, which stood at the dead end of a lane."
+      },
+      {
+        id: 1, km: 153, name: "Buckland & Bucklebury Ferry", region: "The Shire",
+        lore: "A breathless race through fog to the Brandywine as a cloaked Black Rider sniffs along the quiet bank just moments behind you.",
+        fact: "Hobbits in Buckland were considered odd by Westfarthing folk because they lived close to the Old Forest and actually knew how to swim and boat."
+      },
+      {
+        id: 2, km: 185, name: "The Old Forest & Tom Bombadil", region: "Buckland Border",
+        lore: "Shifting roots and drowsy willow-song lure you off the path until a merry stranger in yellow boots sings you to safety and shelter.",
+        fact: "Tom Bombadil was named after a wooden Dutch doll belonging to Tolkien's son Michael,
