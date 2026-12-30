@@ -258,13 +258,16 @@ function save(){
 
 let state = load();
 let syncResult = null;
+let received = '';
 
 (function readURL(){
   const url = new URL(location.href), q = url.searchParams;
   if (!q.has('distance') && !q.has('start')) return;
   // distance: TOTAL km since the start (not an increment), "12.5" or "12,5"
   if (q.has('distance')){
-    const text = q.get('distance').trim().replace(',','.');
+    // An empty value means the shortcut found no walking since the start date, so it counts as 0.
+    received = q.get('distance');
+    const text = received.replace(/\s|km/gi,'').replace(',','.') || '0';
     if (/^\d+(\.\d+)?$/.test(text) && Number(text) < 1e6){
       state.distance = Number(text);
       state.synced = Date.now();
@@ -617,7 +620,7 @@ function renderBanner(){
     ? new Date(state.synced).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
     : null;
   let cls = '', text;
-  if (syncResult === 'bad'){ cls = 'error'; text = `The last sync could not be read, so your saved ${fmt(state.distance)} km is unchanged.`; }
+  if (syncResult === 'bad'){ cls = 'error'; text = `The last sync sent “${received.slice(0,40)}”, which is not a distance. Your saved ${fmt(state.distance)} km is unchanged.`; }
   else if (syncResult === 'ok') text = `✓ Synced just now: ${fmt(state.distance)} km.`;
   else if (when) text = `Saved progress loaded. Last synced ${when}.`;
   else { cls = 'waiting'; text = 'Waiting for the first sync. Open your sync link to begin.'; }
