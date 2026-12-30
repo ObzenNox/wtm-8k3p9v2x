@@ -68,6 +68,7 @@ h2{font-size:1.15rem;font-variant:small-caps;letter-spacing:.04em;color:var(--cr
 }
 #map.dragging{cursor:grabbing}
 #map text{font-family:var(--serif);pointer-events:none;paint-order:stroke;stroke:#ecdcb0;stroke-linejoin:round}
+.place{fill:#5a4429;font-style:italic}
 .region{fill:#7a6241;font-style:italic;letter-spacing:3px;stroke-width:3px}
 .cp-label{fill:var(--ink);font-weight:bold}
 .dot{cursor:pointer;stroke:#f8efd6;outline:none}
@@ -99,6 +100,18 @@ h2{font-size:1.15rem;font-variant:small-caps;letter-spacing:.04em;color:var(--cr
 .current .badge{background:var(--crimson)}
 .upcoming .badge{background:transparent;color:var(--ink-soft);border:1px solid var(--ink-soft)}
 .meta{font-size:.82rem;color:var(--ink-soft);margin:2px 0 8px}
+.btn{font:inherit;font-size:1rem;padding:8px 16px;margin:4px;border:1px solid var(--gold);border-radius:8px;background:var(--night);color:var(--gold-hi);cursor:pointer}
+.wide{display:block;width:100%;margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:10px}
+th,td{text-align:left;padding:4px 3px;border-bottom:1px dotted var(--gold);vertical-align:top}
+th{font-variant:small-caps;color:var(--crimson)}
+dl{display:grid;grid-template-columns:auto auto;gap:2px 12px;font-size:.92rem;margin-top:6px}
+dd{text-align:right;font-weight:bold}
+.check{display:flex;gap:8px;align-items:center;font-size:.85rem;margin-top:8px}
+[hidden]{display:none!important}
+#scroll{position:fixed;inset:0;z-index:40;background:rgba(20,12,4,.65);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+#scroll .panel{max-width:420px;text-align:center;border:4px double var(--gold);margin:auto;animation:unroll .8s ease-out}
+@keyframes unroll{from{clip-path:inset(48% 0)}to{clip-path:inset(0)}}
 .fact{font-size:.88rem;margin-top:8px;padding-top:8px;border-top:1px dotted var(--gold)}
 .fact b{color:var(--crimson);font-variant:small-caps}
 .empty{text-align:center;font-style:italic;color:var(--ink-soft)}
@@ -106,6 +119,7 @@ h2{font-size:1.15rem;font-variant:small-caps;letter-spacing:.04em;color:var(--cr
   html{scroll-behavior:auto}
   .pulse{animation:none;transform:scale(1.5)}
   .bar i{transition:none}
+  #scroll .panel{animation:none}
 }
 </style>
 </head>
@@ -139,6 +153,9 @@ h2{font-size:1.15rem;font-variant:small-caps;letter-spacing:.04em;color:var(--cr
 
   <div class="panel banner" id="banner" role="status"></div>
 
+  <button type="button" class="btn wide" id="summaryBtn" aria-expanded="false">My journey so far</button>
+  <section class="panel" id="summary" hidden></section>
+
   <h2>The Map</h2>
   <div class="mapwrap">
     <svg id="map" role="group" aria-label="Map of the route across Middle-earth"></svg>
@@ -149,6 +166,7 @@ h2{font-size:1.15rem;font-variant:small-caps;letter-spacing:.04em;color:var(--cr
     </div>
   </div>
   <p class="small">Drag to roam, pinch or use + and − to zoom, ◎ to find yourself. Tap a dot to read its page.</p>
+  <label class="check"><input type="checkbox" id="shadowOn"> Show Frodo &amp; Sam (pale blue: where they were after as many days as you)</label>
 
   <h2>Waypoints</h2>
   <div class="tabs" role="group" aria-label="Filter waypoints">
@@ -157,7 +175,21 @@ h2{font-size:1.15rem;font-variant:small-caps;letter-spacing:.04em;color:var(--cr
     <button type="button" data-filter="upcoming" aria-pressed="false">Upcoming</button>
   </div>
   <div id="cards"></div>
+
+  <section id="back" hidden>
+    <h2>There and Back Again</h2>
+    <p class="small">The road home. These return distances are estimates.</p>
+    <div id="backCards"></div>
+  </section>
 </main>
+<div id="scroll" role="dialog" aria-modal="true" aria-labelledby="scrollTitle" hidden>
+  <div class="panel">
+    <h2 id="scrollTitle"></h2>
+    <p id="scrollText"></p>
+    <p class="small" id="scrollMore"></p>
+    <button type="button" class="btn" id="closeScroll">Walk on</button>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -230,6 +262,49 @@ const CHECKPOINTS = [
    fact:'The Ring is destroyed on 25 March, which readers now mark as Tolkien Reading Day.'}
 ];
 
+// Frodo & Sam's dates from "The Tale of Years". [arrive, leave] in days after leaving Bag End
+// (Shire calendar: 30-day months plus two Yule days). leave is given only where they stayed on.
+const TALE = [
+  ['23 Sept 3018',0],['24 Sept',1],['25 Sept',2],['26 Sept',3,5],['29 Sept',6,7],['6 Oct',13],['13 Oct',20],
+  ['20 Oct',27,92],['8 Jan 3019',107],['11 Jan',110],['13 Jan',112],['15 Jan',114],['17 Jan',116,145],
+  ['25 Feb',154],['26 Feb',155],['1 Mar',160],['5 Mar',164],['7 Mar',166,167],['12 Mar',171],['25 Mar',184]
+];
+const arrive = i => TALE[i][1];
+const leave = i => TALE[i][2] ?? TALE[i][1];
+const days = n => `${fmt(n)} ${n === 1 ? 'day' : 'days'}`;
+
+// Where the Ringbearers were on the outward road, in km, a number of days after setting out
+function theirKm(day){
+  for (let i=0;i<CHECKPOINTS.length-1;i++){
+    if (day <= leave(i)) return CHECKPOINTS[i].km;
+    if (day < arrive(i+1))
+      return CHECKPOINTS[i].km + (CHECKPOINTS[i+1].km - CHECKPOINTS[i].km) * (day - leave(i)) / (arrive(i+1) - leave(i));
+  }
+  return TOTAL;
+}
+
+// The road home, unlocked at Mount Doom. km is measured from Mount Doom (estimates).
+const RETURN = [
+  {name:'Field of Cormallen',km:200,x:735,y:645,date:'8 April 3019',
+   lore:'Rescued by eagles, Frodo and Sam wake in Ithilien and are honoured before the host of the West.'},
+  {name:'Minas Tirith',km:260,x:650,y:680,date:'1 May',
+   lore:'Aragorn is crowned king in the White City, and Frodo carries the crown to him.'},
+  {name:'Edoras',km:750,x:558,y:556,date:'August',
+   lore:'The Company rides to Rohan to lay King Théoden to rest.'},
+  {name:'Isengard',km:950,x:482,y:505,date:'August',
+   lore:'Treebeard keeps watch over a tower now ringed with water and young trees.'},
+  {name:'Rivendell again',km:1900,x:500,y:176,date:'21 September',
+   lore:'An old hobbit dozes by the fire. Bilbo is glad to see them, and hands on his book.'},
+  {name:'Bree again',km:2420,x:262,y:198,date:'28 October',
+   lore:'The Prancing Pony has its doors barred and troubling news from the Shire.'},
+  {name:'Home to Bag End',km:2637,x:110,y:195,date:'November',
+   lore:'The Shire needs setting to rights before anyone can rest. Then, at last, the road is done.'}
+];
+const STOPS = CHECKPOINTS.concat(RETURN);
+const DOOM = CHECKPOINTS.length - 1;
+const kmOf = i => i <= DOOM ? CHECKPOINTS[i].km : TOTAL + RETURN[i-DOOM-1].km;
+const stageOf = km => STOPS.reduce((best,c,i) => km >= kmOf(i) ? i : best, 0);
+
 const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString('en-GB',{maximumFractionDigits:1});
 const pad = n => String(n).padStart(2,'0');
@@ -248,7 +323,11 @@ function load(){
   return {
     distance: Number.isFinite(s.distance) && s.distance >= 0 ? s.distance : 0,
     start: validDate(s.start) ? s.start : todayISO(),
-    synced: Number.isFinite(s.synced) ? s.synced : null
+    synced: Number.isFinite(s.synced) ? s.synced : null,
+    arrivals: s.arrivals && typeof s.arrivals === 'object' ? s.arrivals : {},  // stop index -> date first synced there
+    best: Number.isInteger(s.best) ? s.best : null,
+    unseen: s.unseen || null,          // arrival scroll waiting to be read
+    shadow: s.shadow !== false
   };
 }
 function save(){
@@ -259,6 +338,8 @@ function save(){
 let state = load();
 let syncResult = null;
 let received = '';
+
+const before = {distance:state.distance, start:state.start, synced:state.synced};
 
 (function readURL(){
   const url = new URL(location.href), q = url.searchParams;
@@ -283,7 +364,25 @@ let received = '';
   q.delete('start');
   try { history.replaceState(history.state, '', url.pathname + url.search + url.hash); } catch {}
 })();
+recordProgress();
 save();
+
+// Notes the date each new stop is first reached, and queues its arrival scroll
+function recordProgress(){
+  const newJourney = state.start !== before.start;
+  if (newJourney){ state.arrivals = {}; state.best = 0; state.unseen = null; }
+  // An empty or zero sync (e.g. Health could not be read) never wipes the record
+  if (syncResult !== 'ok' || state.distance <= 0) return;
+  const prev = state.best ?? stageOf(before.distance), stage = stageOf(state.distance);
+  Object.keys(state.arrivals).forEach(i => { if (+i > stage) delete state.arrivals[i]; });
+  if (stage > prev){
+    // A first sync that leaps several stops cannot be dated honestly
+    const undatable = (newJourney || !before.synced) && stage - prev > 1;
+    for (let i=prev+1;i<=stage;i++) if (!undatable && !state.arrivals[i]) state.arrivals[i] = todayISO();
+    state.unseen = {stage, more: stage - prev - 1};
+  }
+  state.best = stage;
+}
 
 /* ---------- Progress helpers ---------- */
 function currentIndex(){
@@ -354,9 +453,50 @@ function drawScenery(){
   const name = (t,x,y,size) => { const e = el('text',{x,y,class:'region','text-anchor':'middle','font-size':size||17},g); e.textContent = t; };
   name('ERIADOR',310,290,24); name('The Shire',128,155); name('Mirkwood',735,240);
   name('Rhovanion',800,450,22); name('Rohan',560,575); name('Gondor',520,690,22);
-  name('MORDOR',895,735,24); name('Misty Mountains',575,115,14); name('Belegaer',60,620);
+  name('MORDOR',862,724,24); name('Misty Mountains',575,115,14); name('Belegaer',60,620);
 }
 drawScenery();
+
+// Landmarks off the road: [name, x, y, icon, label dx, label dy]
+const PLACES = [
+  ['Grey Havens',58,190,'town',0,15],['Ered Luin',62,105,'',0,0],['Old Forest',214,270,'',0,0],
+  ['Barrow-downs',246,232,'barrow',0,15],['Midgewater',302,175,'marsh',0,-10],['Trollshaws',452,234,'',0,0],
+  ['Ettenmoors',470,135,'',0,0],['Brandywine',140,315,'',0,0],['Greyflood',262,430,'',0,0],
+  ['Erebor',778,66,'peak',0,20],['Dol Guldur',690,400,'tower',0,15],['Anduin',650,300,'',0,0],
+  ['Fangorn',550,492,'',0,0],['Isengard',482,505,'tower',-4,16],['Helm’s Deep',468,545,'fort',-10,-10],
+  ['Edoras',558,556,'town',0,-10],['Entwash',590,532,'',0,0],['Emyn Muil',705,558,'',0,0],
+  ['Rauros',690,603,'',0,0],['Dagorlad',748,632,'',0,0],['Minas Tirith',650,680,'fort',-22,17],
+  ['Osgiliath',693,690,'town',14,-9],['Minas Morgul',763,728,'tower',-14,16],
+  ['Barad-dûr',915,650,'tower',0,-22],['Sea of Núrnen',945,730,'',0,0],
+  ['',712,594,'marsh',0,0],['',744,562,'marsh',0,0]
+];
+const placeLabels = [];
+(function drawPlaces(){
+  const g = el('g',{'pointer-events':'none'},svg);
+  const ink = {stroke:'#4f3c25','stroke-width':1.5,'stroke-linejoin':'round'};
+  const water = {fill:'#9fb4b0',stroke:'#6f8f98','stroke-width':1.5};
+  el('ellipse',{cx:666,cy:566,rx:7,ry:20,...water},g);                  // Nen Hithoel
+  el('ellipse',{cx:945,cy:748,rx:30,ry:11,...water},g);                 // Núrnen
+  el('path',{d:'M486 508C440 560 340 610 175 640',fill:'none',stroke:'#6f8f98','stroke-width':2.5},g); // Isen
+  el('path',{d:'M550 510C580 540 620 570 678 633',fill:'none',stroke:'#6f8f98','stroke-width':2.5},g); // Entwash
+  el('path',{d:'M680 603l-6 14M686 605l-5 14M674 601l-6 13',stroke:'#4f6f7a','stroke-width':1.5},g); // falls
+  [[55,60],[62,90],[58,130],[52,235],[60,265]].forEach(([x,y]) =>
+    el('path',{d:`M${x-10} ${y+7}L${x} ${y-9}L${x+10} ${y+7}`,fill:'#c4ab7c',...ink},g));
+  const icons = {
+    town:'M-6 5V-2L0 -8L6 -2V5Z', fort:'M-8 5V-7H-4V-3H-2V-7H2V-3H4V-7H8V5Z',
+    tower:'M-4 7L-2 -9L0 -13L2 -9L4 7Z', barrow:'M-10 4Q-6 -6 -1 4Q3 -5 10 4Z',
+    marsh:'M-9 0h7M2 0h7M-4 5h8M-6 0v-4M5 0v-4M0 5v-4', peak:'M-16 10L0 -15L16 10Z'
+  };
+  PLACES.forEach(([name,x,y,icon,dx,dy]) => {
+    if (icon) el('path',{d:icons[icon],transform:`translate(${x} ${y})`,fill:'#a88a5c',...ink},g);
+    const t = el('text',{class:'place','text-anchor':'middle'},g);
+    t.textContent = name;
+    placeLabels.push({t,x,y,dx,dy});
+  });
+  // compass rose
+  el('path',{d:'M110 705l7 28 28 7-28 7-7 28-7-28-28-7 28-7Z',fill:'#c4ab7c',...ink},g);
+  el('text',{x:110,y:698,class:'region','text-anchor':'middle','font-size':16},g).textContent = 'N';
+})();
 
 // Smooth (Catmull-Rom) path, one cubic segment per leg
 const segments = CHECKPOINTS.slice(0,-1).map((p1,i) => {
@@ -375,6 +515,27 @@ const done = el('path',{...doneStroke,stroke:'#8e2323'},svg);
 const measure = el('path',{fill:'none'},svg);
 const segLengths = segments.map(s => { measure.setAttribute('d', s.start + s.curve); return measure.getTotalLength(); });
 measure.remove();
+
+const homePath = [CHECKPOINTS[DOOM], ...RETURN.slice(0,4), {x:462,y:300}, ...RETURN.slice(4)];
+const homeD = list => 'M' + list.map(p => `${p.x} ${p.y}`).join('L');
+const homeAll = el('path',{...stroke,d:homeD(homePath),stroke:'#355c35','stroke-width':2.5,'stroke-dasharray':'2 7'},svg);
+const homeDone = el('path',{...stroke,d:'M0 0',stroke:'#355c35','stroke-width':4},svg);
+const homeDots = RETURN.map(c => el('circle',{cx:c.x,cy:c.y,fill:'#e6c36a',stroke:'#355c35','pointer-events':'none'},svg));
+const shadow = el('circle',{fill:'#cfe6ee',stroke:'#2f5f73','pointer-events':'none'},svg);
+
+// Point on the road home for a distance walked beyond Mount Doom, and the path walked so far
+function homeProgress(km){
+  const at = p => p === CHECKPOINTS[DOOM] ? 0 : p.km ?? (RETURN[3].km + RETURN[4].km)/2;
+  const walked = [homePath[0]];
+  for (let i=1;i<homePath.length;i++){
+    const a = homePath[i-1], b = homePath[i];
+    if (km >= at(b)){ walked.push(b); continue; }
+    const f = (km - at(a)) / (at(b) - at(a));
+    walked.push({x:a.x+(b.x-a.x)*f, y:a.y+(b.y-a.y)*f});
+    break;
+  }
+  return walked;
+}
 
 const labels = CHECKPOINTS.map(c => {
   const t = el('text',{class:'cp-label','text-anchor':c.l[2]},svg);
@@ -428,6 +589,17 @@ function scaleMarks(){
     t.setAttribute('font-size', 12.5*u);
     t.setAttribute('stroke-width', 3.5*u);
   });
+  // Landmark names appear as you zoom in, so the wide view stays readable
+  placeLabels.forEach(({t,x,y,dx,dy}) => {
+    t.style.display = view.scale >= 1.1 ? '' : 'none';
+    t.setAttribute('x', x + dx*u);
+    t.setAttribute('y', y + dy*u);
+    t.setAttribute('font-size', 11.5*u);
+    t.setAttribute('stroke-width', 3*u);
+  });
+  homeDots.forEach(d => { d.setAttribute('r',4.5*u); d.setAttribute('stroke-width',2*u); });
+  shadow.setAttribute('r',7*u);
+  shadow.setAttribute('stroke-width',2.5*u);
   glow.setAttribute('stroke-width',11*u);
   done.setAttribute('stroke-width',4*u);
   pulse.setAttribute('r',13*u);
@@ -446,7 +618,22 @@ function updateRoute(){
   });
   const pt = done.getPointAtLength(Math.min(length,total));
   position = {x:pt.x, y:pt.y};
-  [pulse,markerDot].forEach(c => { c.setAttribute('cx',pt.x); c.setAttribute('cy',pt.y); });
+  const home = state.distance >= TOTAL;
+  [homeAll,homeDone,...homeDots].forEach(e => e.style.display = home ? '' : 'none');
+  if (home){
+    const walked = homeProgress(state.distance - TOTAL);
+    homeDone.setAttribute('d', homeD(walked));
+    position = walked[walked.length-1];
+  }
+  [pulse,markerDot].forEach(c => { c.setAttribute('cx',position.x); c.setAttribute('cy',position.y); });
+  // Shadow hobbits: same number of days as you, on the outward road
+  const km = theirKm(daysElapsed());
+  let i = 0;
+  while (i < DOOM-1 && km >= CHECKPOINTS[i+1].km) i++;
+  const f = Math.min(1, (km - CHECKPOINTS[i].km) / (CHECKPOINTS[i+1].km - CHECKPOINTS[i].km));
+  const sp = done.getPointAtLength(segLengths.slice(0,i).reduce((a,b) => a+b, 0) + segLengths[i]*f);
+  shadow.setAttribute('cx',sp.x); shadow.setAttribute('cy',sp.y);
+  shadow.style.display = state.shadow && !home ? '' : 'none';
   dots.forEach((d,i) => {
     d.setAttribute('class', 'dot ' + statusOf(i,cur));
     d.setAttribute('aria-label', `${CHECKPOINTS[i].name}, ${statusOf(i,cur)}`);
@@ -628,7 +815,77 @@ function renderBanner(){
   $('banner').className = 'panel banner ' + cls;
   $('banner').textContent = text;
 }
-function render(){ renderSummary(); renderBanner(); updateRoute(); renderCards(); }
+function renderBack(){
+  const home = state.distance >= TOTAL;
+  $('back').hidden = !home;
+  if (!home) return;
+  const stage = stageOf(state.distance);
+  $('backCards').innerHTML = RETURN.map((c,n) => {
+    const i = DOOM+1+n, got = i <= stage, cls = i === stage ? 'current' : got ? 'unlocked' : 'upcoming';
+    return `<article class="panel card ${cls}"><div class="card-top"><h3>${c.name}</h3><span class="badge">${cls}</span></div>
+      <div class="meta">${fmt(c.km)} km from Mount Doom · Frodo &amp; Sam: ${c.date}</div><p>${c.lore}</p></article>`;
+  }).join('');
+}
+
+const dayDiff = (a,b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const niceDate = iso => new Date(iso+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+function renderStory(){
+  const stage = stageOf(state.distance), doomDate = state.arrivals[DOOM];
+  $('summaryBtn').textContent = state.distance >= TOTAL ? 'The tale of my journey' : 'My journey so far';
+  const elapsed = daysElapsed(), average = elapsed > 0 ? state.distance/elapsed : 0;
+  const rows = [['Set out',niceDate(state.start)],['Days elapsed',elapsed],['Distance',fmt(state.distance)+' km'],
+    ['Average per day',average ? fmt(average)+' km' : 'after day one'],['Average per week',elapsed >= 7 ? fmt(average*7)+' km' : 'after one week'],
+    ['Waypoints reached',`${Math.min(stage,DOOM)+1} of ${CHECKPOINTS.length}`]];
+  if (doomDate) rows.push(['Reached Mount Doom',niceDate(doomDate)],['Days to Mount Doom',`${dayDiff(state.start,doomDate)} (Frodo: ${arrive(DOOM)})`]);
+  else if (state.distance < TOTAL && average){
+    const eta = new Date(Date.now() + (TOTAL-state.distance)/average*864e5);
+    if (eta.getFullYear() < 2200) rows.push(['Mount Doom at this pace',eta.toLocaleDateString('en-GB',{month:'short',year:'numeric'})]);
+  }
+  const dateAt = i => i === 0 ? state.start : state.arrivals[i];
+  let quickest = null, table = '';
+  for (let i=1;i<=stage;i++){
+    const d = dateAt(i), prev = dateAt(i-1);
+    const took = d && prev ? Math.max(0,dayDiff(prev,d)) : null;
+    // same-day entries came from one sync, so they say nothing about speed
+    if (took > 0){
+      const speed = (kmOf(i)-kmOf(i-1))/took;
+      if (!quickest || speed > quickest.speed) quickest = {speed, name:STOPS[i].name};
+    }
+    table += `<tr><td>${STOPS[i].name}</td><td>${d ? niceDate(d) : '—'}</td><td>${took || '—'}</td><td>${i <= DOOM ? arrive(i)-leave(i-1) : '—'}</td></tr>`;
+  }
+  if (quickest) rows.push(['Quickest leg',`to ${quickest.name}, ${fmt(quickest.speed)} km a day`]);
+  $('summary').innerHTML = `<dl>${rows.map(([k,v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`
+    + (table ? `<table><thead><tr><th>Waypoint</th><th>You arrived</th><th>Your days</th><th>Frodo’s days</th></tr></thead><tbody>${table}</tbody></table>
+       <p class="small">Dates are when a sync first showed you there. A dash means there is no separate date for that leg.</p>` : '');
+}
+function openSummary(open){
+  $('summary').hidden = !open;
+  $('summaryBtn').setAttribute('aria-expanded', open);
+}
+$('summaryBtn').onclick = () => openSummary($('summary').hidden);
+
+function showScroll(){
+  const u = state.unseen;
+  $('scroll').hidden = !u || !STOPS[u.stage];
+  if ($('scroll').hidden) return;
+  $('scrollTitle').textContent = `You have reached ${STOPS[u.stage].name}`;
+  $('scrollText').textContent = STOPS[u.stage].lore + (u.stage === DOOM ? ' The road home, There and Back Again, is now open to you.' : '');
+  $('scrollMore').textContent = u.more > 0 ? `You also passed ${u.more} other ${u.more === 1 ? 'waypoint' : 'waypoints'} on the way.` : '';
+  $('closeScroll').textContent = u.stage === DOOM ? 'See my journey' : 'Walk on';
+  $('closeScroll').focus({preventScroll:true});
+}
+$('closeScroll').onclick = () => {
+  const stage = state.unseen?.stage;
+  state.unseen = null;
+  save();
+  $('scroll').hidden = true;
+  if (stage === DOOM){ openSummary(true); $('summaryBtn').scrollIntoView({block:'start'}); }
+};
+$('summaryBtn').style.scrollMarginTop = 'var(--header,80px)';
+$('shadowOn').checked = state.shadow;
+$('shadowOn').onchange = e => { state.shadow = e.target.checked; save(); updateRoute(); };
+
+function render(){ renderBack(); renderStory(); showScroll(); renderSummary(); renderBanner(); updateRoute(); renderCards(); }
 
 // Refresh when returning to the app (new day, or a sync made in another tab)
 function refresh(){ state = load(); render(); }
